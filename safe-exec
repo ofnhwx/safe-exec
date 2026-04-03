@@ -1,0 +1,27 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+dir = __dir__
+
+require_relative "lib/framework"
+require_relative "lib/matchers"
+
+# コマンド部分を消費してファイル名を特定（最長マッチ優先）
+# safe-exec gh api /repos/... → gh_api.rb を探す
+commands_dir = File.join(dir, "commands")
+args = ARGV.dup
+prefix = []
+best = nil
+
+while args.first && !args.first.start_with?("-") && !args.first.start_with?("/")
+  prefix << args.shift
+  candidate = File.join(commands_dir, "#{prefix.join('_')}.rb")
+  best = { file: candidate, args: args.dup } if File.exist?(candidate)
+end
+
+abort "safe-exec: unknown command: #{ARGV.join(' ')}" unless best
+
+load best[:file]
+cmd = SafeExec.current_command
+abort "safe-exec: broken definition: #{best[:file]}" unless cmd
+cmd.execute(best[:args])
