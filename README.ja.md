@@ -1,0 +1,131 @@
+# safe-exec
+
+AI エージェント向けのホワイトリスト方式コマンド実行フィルター。
+
+Claude Code などの AI エージェントは、特定のコマンドの実行が制限されていることがあります。safe-exec はゲートウェイとして機能し、事前に定義されたホワイトリストのパターンに一致するコマンドのみを実行します。
+
+## 仕組み
+
+1. エージェントが `safe-exec <command> <subcommand> <args...>` を呼ぶ
+2. safe-exec が `commands/` 内のコマンド定義ファイルを探す（最長一致）
+3. 残りの引数を定義されたバリアントと照合する
+4. バリアントに一致すれば本物のコマンドを `exec` で実行。一致しなければ拒否
+
+## インストール
+
+```sh
+ln -s /path/to/safe-exec/safe-exec ~/.local/bin/safe-exec
+```
+
+### Claude Code との連携
+
+`~/.claude/settings.json` に追加:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(safe-exec:*)"
+    ]
+  }
+}
+```
+
+## コマンド定義 DSL
+
+コマンド定義は `commands/` 内の Ruby ファイルです。各ファイルで1つのコマンドと、1つ以上のバリアントを定義します。
+
+### 例: `commands/gh_api.rb`
+
+```ruby
+command "gh", "api" do
+  variant "GET (read-only)" do
+    allow "--cache N"
+    allow "--jq EXPR"
+    allow "--paginate"
+    allow "--per-page N"
+    allow "--slurp"
+    allow "-q", "--silent"
+    allow "-t", "--template EXPR"
+
+    positional required: true, value: %r{\A/}
+  end
+end
+```
+
+### DSL リファレンス
+
+#### `command(*base_command, &block)`
+
+コマンドを定義します。`base_command` は実際に `exec` するコマンドです。
+
+#### `variant(label, &block)`
+
+許可する使用パターンを定義します。コマンドごとに複数のバリアントを定義でき、いずれかに一致すれば実行されます。
+
+#### `allow(*flags, required: false, repeat: false, value: nil)`
+
+許可するオプションを定義します。
+
+| パラメータ | 説明 |
+|-----------|------|
+| `flags`    | OptionParser に渡すフラグ定義（例: `"-X", "--method METHOD"`） |
+| `required` | `true` の場合、このオプションが存在しなければバリアント不一致 |
+| `repeat`   | `true` の場合、同じオプションの複数回指定を許可 |
+| `value`    | オプションの値に対する検証条件（[マッチャー](#マッチャー) 参照） |
+
+`allow` で定義されていないオプションは自動的に拒否されます（ホワイトリスト方式）。
+
+#### `positional(required: false, repeat: false, value: nil)`
+
+許可する位置引数を定義します。
+
+| パラメータ | 説明 |
+|-----------|------|
+| `required` | `true` の場合、引数が存在しなければ不一致 |
+| `repeat`   | `true` の場合、残りの位置引数をすべて受け取る |
+| `value`    | 引数の値に対する検証条件（[マッチャー](#マッチャー) 参照） |
+
+定義でカバーされない位置引数は拒否されます。
+
+### マッチャー
+
+`value` パラメータには以下の型を指定できます:
+
+| 型       | 動作 |
+|----------|------|
+| `String` | 完全一致（`v.to_s == x`） |
+| `Regexp` | パターンマッチ（`v.match?(x)`） |
+| `Array`  | 包含チェック（`v.include?(x)`） |
+| `Proc`   | カスタム検証（`proc.call(x)`） |
+| `nil`    | 常にマッチ（デフォルト） |
+
+### 組み込みマッチャー（`SafeExec::Matchers`）
+
+```ruby
+EXISTING_FILE   # ファイルが存在する
+EXISTING_DIR    # ディレクトリが存在する
+WITHIN_PROJECT  # パスがカレントディレクトリ配下
+EXTENSION       # 拡張子チェック: EXTENSION.call(".rb", ".yml")
+NOT_HIDDEN      # ドットファイルでない
+```
+
+## ルーティング
+
+safe-exec は引数を `_` で結合して `commands/` 内の `.rb` ファイルを探します。最長一致が優先されます。
+
+```
+safe-exec gh api /repos/... -> commands/gh_api.rb（commands/gh.rb より優先）
+```
+
+`-` または `/` で始まる引数に達するとプレフィックスの探索を終了します。
+
+## テスト
+
+```sh
+ruby test_safe_exec.rb
+```
+
+## ライセンス
+
+MIT
