@@ -110,6 +110,42 @@ EXTENSION       # File extension check: EXTENSION.call(".rb", ".yml")
 NOT_HIDDEN      # Not a dotfile
 ```
 
+## Options
+
+### `--dry-run`
+
+Check variant matching without executing. Exits with 0 (allow) or 1 (deny).
+
+```sh
+safe-exec --dry-run gh api /repos/owner/repo/pulls
+# safe-exec: ALLOW — variant "GET (read-only)" matched
+# safe-exec: would execute: gh api /repos/owner/repo/pulls
+```
+
+### `--help`
+
+Show available commands or variant details for a specific command.
+
+```sh
+safe-exec --help              # list all commands
+safe-exec --help gh api       # show variants for gh api
+```
+
+## Hooks
+
+Place a `hooks.rb` in the same directory as `safe-exec` to run custom code before every command execution. The hook receives the full command line and the matched variant label (`nil` if denied).
+
+```ruby
+# hooks.rb
+SafeExec.on_command do |command_line, variant_label|
+  File.open("safe-exec.log", "a") do |f|
+    f.puts "#{Time.now} #{variant_label ? 'ALLOW' : 'DENY'} #{command_line.join(' ')}"
+  end
+end
+```
+
+Hooks are not called in `--dry-run` mode. Exceptions in hooks are caught and logged as warnings without blocking command execution.
+
 ## Routing
 
 safe-exec resolves command definition files by joining arguments with `_` and looking for a matching `.rb` file in `commands/`. Longest prefix match wins.

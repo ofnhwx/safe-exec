@@ -110,6 +110,42 @@ EXTENSION       # 拡張子チェック: EXTENSION.call(".rb", ".yml")
 NOT_HIDDEN      # ドットファイルでない
 ```
 
+## オプション
+
+### `--dry-run`
+
+実行せずにバリアントの一致を確認します。終了コード 0（許可）または 1（拒否）で結果を返します。
+
+```sh
+safe-exec --dry-run gh api /repos/owner/repo/pulls
+# safe-exec: ALLOW — variant "GET (read-only)" matched
+# safe-exec: would execute: gh api /repos/owner/repo/pulls
+```
+
+### `--help`
+
+利用可能なコマンドの一覧、または特定コマンドのバリアント詳細を表示します。
+
+```sh
+safe-exec --help              # コマンド一覧
+safe-exec --help gh api       # gh api のバリアント詳細
+```
+
+## フック
+
+`safe-exec` と同じディレクトリに `hooks.rb` を配置すると、コマンド実行の直前にカスタム処理を実行できます。フックにはコマンドライン全体と、一致したバリアント名（拒否時は `nil`）が渡されます。
+
+```ruby
+# hooks.rb
+SafeExec.on_command do |command_line, variant_label|
+  File.open("safe-exec.log", "a") do |f|
+    f.puts "#{Time.now} #{variant_label ? 'ALLOW' : 'DENY'} #{command_line.join(' ')}"
+  end
+end
+```
+
+`--dry-run` モードではフックは呼ばれません。フック内の例外はキャッチされ、警告として表示されますが、コマンド実行はブロックされません。
+
 ## ルーティング
 
 safe-exec は引数を `_` で結合して `commands/` 内の `.rb` ファイルを探します。最長一致が優先されます。
