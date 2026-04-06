@@ -6,22 +6,28 @@ dir = __dir__
 require_relative "lib/framework"
 require_relative "lib/matchers"
 
-# コマンド部分を消費してファイル名を特定（最長マッチ優先）
-# safe-exec gh api /repos/... → gh_api.rb を探す
-commands_dir = File.join(dir, "commands")
-args = ARGV.dup
-prefix = []
-best = nil
+# hooks.rb があれば自動ロード
+hooks_file = File.join(dir, "hooks.rb")
+load hooks_file if File.exist?(hooks_file)
 
-while args.first && !args.first.start_with?("-") && !args.first.start_with?("/")
-  prefix << args.shift
-  candidate = File.join(commands_dir, "#{prefix.join('_')}.rb")
-  best = { file: candidate, args: args.dup } if File.exist?(candidate)
+# safe-exec 自身のオプションを先頭から消費
+args = ARGV.dup
+mode = case args.first
+       when "--dry-run" then args.shift; :dry_run
+       when "--help"    then args.shift; :help
+       else :run
+       end
+
+if mode == :help
+  require_relative "lib/help"
+  SafeExec::Help.run(dir, args)
+  exit 0
 end
 
-abort "safe-exec: unknown command: #{ARGV.join(' ')}" unless best
+commands_dir = File.join(dir, "commands")
+best = SafeExec.resolve_command(commands_dir, args)
+abort "safe-exec: unknown command: #{args.join(' ')}" unless best
 
-load best[:file]
-cmd = SafeExec.current_command
+cmd = SafeExec.load_command(best[:file])
 abort "safe-exec: broken definition: #{best[:file]}" unless cmd
-cmd.execute(best[:args])
+cmd.execute(best[:args], dry_run: mode == :dry_run)

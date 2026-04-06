@@ -16,12 +16,13 @@ module SafeExec
   end
 
   class OptionDef
-    attr_reader :flags, :required, :repeat, :matcher
+    attr_reader :flags, :required, :repeat, :matcher, :raw_value
 
     def initialize(*flags, required: false, repeat: false, value: nil)
       @flags = flags
       @required = required
       @repeat = repeat
+      @raw_value = value
       @matcher = Matcher.normalize(value)
     end
 
@@ -31,17 +32,18 @@ module SafeExec
   end
 
   class PositionalDef
-    attr_reader :required, :repeat, :matcher
+    attr_reader :required, :repeat, :matcher, :raw_value
 
     def initialize(required: false, repeat: false, value: nil)
       @required = required
       @repeat = repeat
+      @raw_value = value
       @matcher = Matcher.normalize(value)
     end
   end
 
   class Variant
-    attr_reader :label
+    attr_reader :label, :option_defs, :positional_defs
 
     def initialize(label, &block)
       @label = label
@@ -113,7 +115,7 @@ module SafeExec
   end
 
   class Command
-    attr_reader :base_command
+    attr_reader :base_command, :variants
 
     def initialize(*base_command, &block)
       @base_command = base_command
@@ -125,11 +127,30 @@ module SafeExec
       @variants << Variant.new(label, &block)
     end
 
-    def execute(args)
-      if @variants.any? { |v| v.match?(args) }
-        exec(*@base_command, *args)
+    def find_matching_variant(args)
+      @variants.find { |v| v.match?(args) }
+    end
+
+    def execute(args, dry_run: false)
+      matched = find_matching_variant(args)
+      command_line = [*@base_command, *args]
+
+      if dry_run
+        if matched
+          puts "safe-exec: ALLOW — variant #{matched.label.inspect} matched"
+          puts "safe-exec: would execute: #{command_line.join(' ')}"
+        else
+          warn "safe-exec: DENY — no matching variant for: #{command_line.join(' ')}"
+        end
+        exit(matched ? 0 : 1)
       end
 
+      if matched
+        SafeExec.run_hooks(command_line, matched.label)
+        exec(*command_line)
+      end
+
+      SafeExec.run_hooks(command_line, nil)
       warn "safe-exec: no matching variant for: #{@base_command.join(' ')} #{args.join(' ')}"
       exit 1
     end
@@ -137,6 +158,42 @@ module SafeExec
 
   class << self
     attr_accessor :current_command
+
+    def resolve_command(commands_dir, args)
+      tokens = args.dup
+      prefix = []
+      best = nil
+
+      while tokens.first && !tokens.first.start_with?("-") && !tokens.first.start_with?("/")
+        prefix << tokens.shift
+        candidate = File.join(commands_dir, "#{prefix.join('_')}.rb")
+        best = { file: candidate, args: tokens.dup } if File.exist?(candidate)
+      end
+
+      best
+    end
+
+    def load_command(file)
+      self.current_command = nil
+      load file
+      current_command
+    end
+
+    def on_command(&block)
+      hooks << block
+    end
+
+    def hooks
+      @hooks ||= []
+    end
+
+    def run_hooks(command_line, variant_label)
+      hooks.each do |hook|
+        hook.call(command_line, variant_label)
+      rescue => e
+        warn "safe-exec: hook error: #{e.message}"
+      end
+    end
   end
 end
 
