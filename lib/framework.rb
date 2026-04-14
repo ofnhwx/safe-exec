@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "optparse"
+require_relative "help"
 
 module SafeExec
   module Matcher
@@ -43,13 +44,18 @@ module SafeExec
   end
 
   class Variant
-    attr_reader :label, :option_defs, :positional_defs
+    attr_reader :label, :option_defs, :positional_defs, :subcommand_tokens
 
     def initialize(label, &block)
       @label = label
       @option_defs = []
       @positional_defs = []
+      @subcommand_tokens = []
       instance_eval(&block)
+    end
+
+    def subcommand(*tokens)
+      @subcommand_tokens.concat(tokens)
     end
 
     def allow(*flags, required: false, repeat: false, value: nil)
@@ -60,48 +66,66 @@ module SafeExec
       @positional_defs << PositionalDef.new(required:, repeat:, value:)
     end
 
+    def subcommand_matched?(args)
+      return true if @subcommand_tokens.empty?
+      return false if args.length < @subcommand_tokens.length
+      @subcommand_tokens.each_with_index.all? { |t, i| args[i] == t }
+    end
+
     def match?(args)
-      failed = false
+      return false unless subcommand_matched?(args)
+      data_args = args[@subcommand_tokens.length..]
+      options_and_positionals_valid?(data_args)
+    end
+
+    private
+
+    def options_and_positionals_valid?(args)
       seen = []
+      valid = true
       parser = OptionParser.new
+
+      # OptionParser は未定義でも --help/-h/--version を自動処理して exit 0 するため、
+      # allow 判定をすり抜ける。明示的に潰して unknown 扱いに落とす
+      %w[-h --help --version].each do |flag|
+        parser.on(flag) { raise OptionParser::InvalidOption }
+      end
 
       @option_defs.each do |opt|
         if opt.takes_arg?
           parser.on(*opt.flags) do |v|
-            failed = true if !opt.repeat && seen.include?(opt)
-            failed = true unless opt.matcher.call(v)
+            valid = false if !opt.repeat && seen.include?(opt)
+            valid = false unless opt.matcher.call(v)
             seen << opt
           end
         else
           parser.on(*opt.flags) do
-            failed = true if !opt.repeat && seen.include?(opt)
+            valid = false if !opt.repeat && seen.include?(opt)
             seen << opt
           end
         end
       end
 
-      rest = parser.parse(args)
-      return false if failed
+      rest = parser.parse(args.dup)
+      return false unless valid
       return false if @option_defs.any? { |opt| opt.required && !seen.include?(opt) }
 
-      match_positionals?(rest)
+      positionals_match?(rest)
     rescue OptionParser::InvalidOption, OptionParser::MissingArgument
       false
     end
 
-    private
-
-    def match_positionals?(rest)
+    def positionals_match?(args)
       idx = 0
 
       @positional_defs.each do |pos|
         if pos.repeat
-          remaining = rest[idx..] || []
+          remaining = args[idx..] || []
           return false if pos.required && remaining.empty?
           return false unless remaining.all? { |v| pos.matcher.call(v) }
-          idx = rest.length
+          idx = args.length
         else
-          val = rest[idx]
+          val = args[idx]
           return false if pos.required && val.nil?
           if val
             return false unless pos.matcher.call(val)
@@ -110,7 +134,7 @@ module SafeExec
         end
       end
 
-      idx >= rest.length
+      idx >= args.length
     end
   end
 
@@ -127,22 +151,25 @@ module SafeExec
       @variants << Variant.new(label, &block)
     end
 
-    def find_matching_variant(args)
-      @variants.find { |v| v.match?(args) }
-    end
-
     def execute(args, dry_run: false)
-      matched = find_matching_variant(args)
+      matched = @variants.find { |v| v.match?(args) }
+      subcommand_matched = matched || @variants.find { |v| v.subcommand_matched?(args) }
       command_line = [*@base_command, *args]
 
       if dry_run
         if matched
           puts "safe-exec: ALLOW — variant #{matched.label.inspect} matched"
           puts "safe-exec: would execute: #{command_line.join(' ')}"
+          exit 0
+        elsif subcommand_matched
+          warn "safe-exec: DENY — options invalid for variant #{subcommand_matched.label.inspect}"
+          SafeExec::Help.show_variant(subcommand_matched, io: $stderr)
+          exit 1
         else
           warn "safe-exec: DENY — no matching variant for: #{command_line.join(' ')}"
+          warn "  run `safe-exec --help #{@base_command.join(' ')}` to see available variants"
+          exit 1
         end
-        exit(matched ? 0 : 1)
       end
 
       if matched
@@ -151,7 +178,14 @@ module SafeExec
       end
 
       SafeExec.run_hooks(command_line, nil)
-      warn "safe-exec: no matching variant for: #{@base_command.join(' ')} #{args.join(' ')}"
+
+      if subcommand_matched
+        warn "safe-exec: DENY — options invalid for variant #{subcommand_matched.label.inspect}"
+        SafeExec::Help.show_variant(subcommand_matched, io: $stderr)
+      else
+        warn "safe-exec: no matching variant for: #{command_line.join(' ')}"
+        warn "  run `safe-exec --help #{@base_command.join(' ')}` to see available variants"
+      end
       exit 1
     end
   end

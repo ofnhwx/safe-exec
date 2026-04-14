@@ -13,8 +13,28 @@ end
 
 COMMANDS_DIR = File.join(__dir__, "commands")
 
+TEST_FIXTURES = {}
+
 def load_test_command(command_file)
-  SafeExec.load_command(File.join(COMMANDS_DIR, "#{command_file}.rb"))
+  TEST_FIXTURES[command_file] ||
+    SafeExec.load_command(File.join(COMMANDS_DIR, "#{command_file}.rb"))
+end
+
+TEST_FIXTURES["sub"] = SafeExec::Command.new("sub") do
+  variant "alpha" do
+    subcommand "alpha"
+    allow "--flag", required: true
+  end
+
+  variant "nested do" do
+    subcommand "nested", "do"
+    positional required: true, value: /\A\d+\z/
+    allow "--json", required: true
+  end
+
+  variant "whoami" do
+    subcommand "whoami"
+  end
 end
 
 $pass = 0
@@ -154,6 +174,32 @@ def assert_resolve(label, args, expected_file:)
   end
 end
 
+def assert_error_message(label, command_file, args, expected_substrings:)
+  cmd = load_test_command(command_file)
+
+  captured = nil
+  catch(:exec_called) do
+    begin
+      $stderr = StringIO.new
+      cmd.execute(args)
+    rescue SystemExit
+      nil
+    ensure
+      captured = $stderr.string
+      $stderr = STDERR
+    end
+  end
+
+  missing = expected_substrings.reject { |s| captured.include?(s) }
+  if missing.empty?
+    $pass += 1
+    puts "  PASS: #{label}"
+  else
+    $fail += 1
+    puts "  FAIL: #{label} — missing #{missing.inspect} in stderr:\n#{captured}"
+  end
+end
+
 def assert_load(label, file, expect_nil:)
   cmd = SafeExec.load_command(File.join(COMMANDS_DIR, file))
   ok = expect_nil ? cmd.nil? : !cmd.nil?
@@ -214,14 +260,51 @@ assert_no_hook_in_dry_run "deny dry-run skips hooks",
 puts "\nresolve_command:"
 assert_resolve "gh api resolves to gh_api.rb",
   %w[gh api /repos/owner/repo], expected_file: "gh_api.rb"
-assert_resolve "sonic resolves to sonic.rb",
-  %w[sonic whoami], expected_file: "sonic.rb"
 assert_resolve "unknown returns nil",
   %w[unknown command], expected_file: nil
 
 puts "\nload_command:"
 assert_load "loads gh_api.rb", "gh_api.rb", expect_nil: false
-assert_load "loads sonic.rb", "sonic.rb", expect_nil: false
+assert_load "loads fd.rb", "fd.rb", expect_nil: false
+
+puts "\nsubcommand match:"
+assert_allow "single-token subcommand matches",
+  "sub", %w[whoami]
+assert_allow "single-token subcommand with option matches",
+  "sub", %w[alpha --flag]
+assert_allow "multi-token subcommand with positional + option matches",
+  "sub", %w[nested do 123 --json]
+assert_allow "option between data positionals OK after subcommand",
+  "sub", %w[nested do --json 123]
+
+puts "\nsubcommand strict ordering:"
+assert_deny "option before subcommand is rejected",
+  "sub", %w[--json nested do 123]
+assert_deny "option between subcommand tokens is rejected",
+  "sub", %w[nested --json do 123]
+assert_deny "wrong subcommand order is rejected",
+  "sub", %w[do nested 123 --json]
+
+puts "\nsubcommand vs option-invalid error path:"
+assert_error_message "subcommand matches → show help for that variant only",
+  "sub", %w[nested do],
+  expected_substrings: ["options invalid for variant", "Variant: nested do", "Subcommand: nested do"]
+assert_error_message "no subcommand match → unmatch message",
+  "sub", %w[frobnicate],
+  expected_substrings: ["no matching variant", "run `safe-exec --help sub`"]
+assert_error_message "option-first → unmatch message",
+  "sub", %w[--flag alpha],
+  expected_substrings: ["no matching variant", "run `safe-exec --help sub`"]
+
+puts "\nOptionParser bypass:"
+assert_deny "--help is denied (not auto-handled)",
+  "fd", %w[--help]
+assert_deny "-h is denied",
+  "fd", %w[-h]
+assert_deny "--version is denied",
+  "fd", %w[--version]
+assert_hook "--help triggers deny hook",
+  "fd", %w[--help], expected_variant: nil
 
 puts
 puts "#{$pass} passed, #{$fail} failed"

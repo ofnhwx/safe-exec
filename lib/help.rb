@@ -36,32 +36,41 @@ module SafeExec
       cmd = SafeExec.load_command(best[:file])
       abort "safe-exec: broken definition: #{best[:file]}" unless cmd
 
-      puts "Command: #{cmd.base_command.join(' ')}"
+      show_command(cmd)
+    end
 
-      cmd.variants.each do |v|
-        puts
-        puts "  Variant: #{v.label}"
+    def self.show_command(cmd, io: $stdout)
+      io.puts "Command: #{cmd.base_command.join(' ')}"
+      cmd.variants.each { |v| show_variant(v, io: io) }
+    end
 
-        if v.option_defs.any?
-          puts "    Options:"
-          v.option_defs.each do |opt|
-            parts = ["      #{opt.flags.join(', ')}"]
-            parts << " (required)" if opt.required
-            parts << " (repeat)" if opt.repeat
-            parts << " value=#{opt.raw_value.inspect}" if opt.raw_value
-            puts parts.join
-          end
+    def self.show_variant(variant, io: $stdout)
+      io.puts
+      io.puts "  Variant: #{variant.label}"
+
+      if variant.subcommand_tokens.any?
+        io.puts "    Subcommand: #{variant.subcommand_tokens.join(' ')}"
+      end
+
+      if variant.option_defs.any?
+        io.puts "    Options:"
+        variant.option_defs.each do |opt|
+          parts = ["      #{opt.flags.join(', ')}"]
+          parts << " (required)" if opt.required
+          parts << " (repeat)" if opt.repeat
+          parts << " value=#{opt.raw_value.inspect}" if opt.raw_value
+          io.puts parts.join
         end
+      end
 
-        if v.positional_defs.any?
-          puts "    Positionals:"
-          v.positional_defs.each_with_index do |pos, i|
-            parts = ["      [#{i + 1}]"]
-            parts << " required" if pos.required
-            parts << " repeat" if pos.repeat
-            parts << " value=#{pos.raw_value.inspect}" if pos.raw_value
-            puts parts.join
-          end
+      if variant.positional_defs.any?
+        io.puts "    Positionals:"
+        variant.positional_defs.each_with_index do |pos, i|
+          parts = ["      [#{i + 1}]"]
+          parts << " required" if pos.required
+          parts << " repeat" if pos.repeat
+          parts << " value=#{pos.raw_value.inspect}" if pos.raw_value
+          io.puts parts.join
         end
       end
     end
