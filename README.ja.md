@@ -53,6 +53,23 @@ command "gh", "api" do
 end
 ```
 
+### サブコマンド選択子の例
+
+```ruby
+command "gh" do
+  variant "pr list" do
+    subcommand "pr", "list"
+    allow "--state STATE"
+  end
+
+  variant "pr create" do
+    subcommand "pr", "create"
+    allow "--title TITLE", required: true
+    allow "--body BODY"
+  end
+end
+```
+
 ### DSL リファレンス
 
 #### `command(*base_command, &block)`
@@ -62,6 +79,19 @@ end
 #### `variant(label, &block)`
 
 許可する使用パターンを定義します。コマンドごとに複数のバリアントを定義でき、いずれかに一致すれば実行されます。
+
+#### `subcommand(*tokens)`
+
+バリアントのサブコマンド選択子を宣言します。指定したトークンは、args の先頭でこの順序通り、option より前に現れる必要があります。同じコマンド内の異なるバリアントは、別々のサブコマンドパスで識別されます。
+
+マッチ規則:
+
+- `safe-exec gh pr list --state open` は `subcommand "pr", "list"` にマッチ
+- `safe-exec gh pr --state open list` は **マッチしない**（サブコマンドトークンの間に option）
+- `safe-exec gh --state open pr list` は **マッチしない**（サブコマンドより前に option）
+- `safe-exec gh list pr` は **マッチしない**（トークン順が違う）
+
+`subcommand` を使わないバリアントは従来通りのホワイトリスト動作（args はそのまま `allow` / `positional` で検証）になります。
 
 #### `allow(*flags, required: false, repeat: false, value: nil)`
 
@@ -130,6 +160,15 @@ safe-exec --dry-run gh api /repos/owner/repo/pulls
 safe-exec --help              # コマンド一覧
 safe-exec --help gh api       # gh api のバリアント詳細
 ```
+
+ラップ対象コマンドに `--help` / `-h` / `--version` が渡された場合は deny 経路に強制的に落ちます。OptionParser の組み込み auto-exit で allow リストをすり抜けられないようにするためです。
+
+### エラー出力
+
+バリアントが一致しないとき、safe-exec は2つのケースを区別します:
+
+- いずれかのバリアントの subcommand は一致したが option/positional が一致しなかった場合、そのバリアント単体のヘルプを表示します
+- それ以外の場合は短い `no matching variant` メッセージと `safe-exec --help <command>` への誘導を表示します
 
 ## フック
 

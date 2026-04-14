@@ -53,6 +53,23 @@ command "gh", "api" do
 end
 ```
 
+### Example with subcommand selectors
+
+```ruby
+command "gh" do
+  variant "pr list" do
+    subcommand "pr", "list"
+    allow "--state STATE"
+  end
+
+  variant "pr create" do
+    subcommand "pr", "create"
+    allow "--title TITLE", required: true
+    allow "--body BODY", required: true
+  end
+end
+```
+
 ### DSL reference
 
 #### `command(*base_command, &block)`
@@ -62,6 +79,19 @@ Defines a command. `base_command` is the actual command to `exec`.
 #### `variant(label, &block)`
 
 Defines an allowed usage pattern. Multiple variants can be defined per command. If any variant matches, the command is executed.
+
+#### `subcommand(*tokens)`
+
+Declares a subcommand selector for this variant. The tokens must appear at the start of args, in this exact order, before any options. Different variants within the same command use distinct subcommand paths to disambiguate.
+
+Matching rules:
+
+- `safe-exec gh pr list --state open` matches `subcommand "pr", "list"`
+- `safe-exec gh pr --state open list` does **not** match (option between subcommand tokens)
+- `safe-exec gh --state open pr list` does **not** match (option before subcommand)
+- `safe-exec gh list pr` does **not** match (tokens out of order)
+
+Variants without `subcommand` behave like the classic whitelist (all args go straight to `allow`/`positional` checks).
 
 #### `allow(*flags, required: false, repeat: false, value: nil)`
 
@@ -130,6 +160,15 @@ Show available commands or variant details for a specific command.
 safe-exec --help              # list all commands
 safe-exec --help gh api       # show variants for gh api
 ```
+
+`--help`, `-h`, and `--version` are forced into the deny path when passed to a wrapped command, so they can't bypass the allow list via OptionParser's built-in auto-exit.
+
+### Error output
+
+When no variant matches, safe-exec distinguishes two cases:
+
+- If some variant's subcommand matched but its options/positionals did not, the help block for that single variant is printed, so you can see exactly what's expected.
+- Otherwise a short `no matching variant` message is printed with a pointer to `safe-exec --help <command>`.
 
 ## Hooks
 
