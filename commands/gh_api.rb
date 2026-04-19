@@ -10,6 +10,7 @@ command "gh", "api" do
     allow "-q", "--silent"
     allow "-t", "--template EXPR"
 
-    positional required: true, value: %r{\A/}
+    positional required: true, value: %r{\A/},
+               description: "API path starting with / (e.g. /repos/owner/name)"
   end
 end

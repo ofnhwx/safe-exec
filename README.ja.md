@@ -93,28 +93,30 @@ end
 
 `subcommand` を使わないバリアントは従来通りのホワイトリスト動作（args はそのまま `allow` / `positional` で検証）になります。
 
-#### `allow(*flags, required: false, repeat: false, value: nil)`
+#### `allow(*flags, required: false, repeat: false, value: nil, description: nil)`
 
 許可するオプションを定義します。
 
-| パラメータ | 説明 |
-|-----------|------|
-| `flags`    | OptionParser に渡すフラグ定義（例: `"-X", "--method METHOD"`） |
-| `required` | `true` の場合、このオプションが存在しなければバリアント不一致 |
-| `repeat`   | `true` の場合、同じオプションの複数回指定を許可 |
-| `value`    | オプションの値に対する検証条件（[マッチャー](#マッチャー) 参照） |
+| パラメータ    | 説明 |
+|--------------|------|
+| `flags`       | OptionParser に渡すフラグ定義（例: `"-X", "--method METHOD"`） |
+| `required`    | `true` の場合、このオプションが存在しなければバリアント不一致 |
+| `repeat`      | `true` の場合、同じオプションの複数回指定を許可 |
+| `value`       | オプションの値に対する検証条件（[マッチャー](#マッチャー) 参照） |
+| `description` | `--help` 出力に表示される人間向けの説明 |
 
 `allow` で定義されていないオプションは自動的に拒否されます（ホワイトリスト方式）。
 
-#### `positional(required: false, repeat: false, value: nil)`
+#### `positional(required: false, repeat: false, value: nil, description: nil)`
 
 許可する位置引数を定義します。
 
-| パラメータ | 説明 |
-|-----------|------|
-| `required` | `true` の場合、引数が存在しなければ不一致 |
-| `repeat`   | `true` の場合、残りの位置引数をすべて受け取る |
-| `value`    | 引数の値に対する検証条件（[マッチャー](#マッチャー) 参照） |
+| パラメータ    | 説明 |
+|--------------|------|
+| `required`    | `true` の場合、引数が存在しなければ不一致 |
+| `repeat`      | `true` の場合、残りの位置引数をすべて受け取る |
+| `value`       | 引数の値に対する検証条件（[マッチャー](#マッチャー) 参照） |
+| `description` | `--help` 出力に表示される人間向けの説明 |
 
 定義でカバーされない位置引数は拒否されます。
 

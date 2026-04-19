@@ -59,6 +59,7 @@ module SafeExec
           parts << " (required)" if opt.required
           parts << " (repeat)" if opt.repeat
           parts << " value=#{opt.raw_value.inspect}" if opt.raw_value
+          parts << " — #{opt.description}" if opt.description
           io.puts parts.join
         end
       end
@@ -70,6 +71,7 @@ module SafeExec
           parts << " required" if pos.required
           parts << " repeat" if pos.repeat
           parts << " value=#{pos.raw_value.inspect}" if pos.raw_value
+          parts << " — #{pos.description}" if pos.description
           io.puts parts.join
         end
       end

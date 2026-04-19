@@ -93,28 +93,30 @@ Matching rules:
 
 Variants without `subcommand` behave like the classic whitelist (all args go straight to `allow`/`positional` checks).
 
-#### `allow(*flags, required: false, repeat: false, value: nil)`
+#### `allow(*flags, required: false, repeat: false, value: nil, description: nil)`
 
 Defines an allowed option.
 
-| Parameter  | Description |
-|------------|-------------|
-| `flags`    | Option flags passed to OptionParser (e.g. `"-X", "--method METHOD"`) |
-| `required` | If `true`, this option must be present for the variant to match |
-| `repeat`   | If `true`, the option can be specified multiple times |
-| `value`    | Validation for the option's value (see [Matchers](#matchers)) |
+| Parameter     | Description |
+|---------------|-------------|
+| `flags`       | Option flags passed to OptionParser (e.g. `"-X", "--method METHOD"`) |
+| `required`    | If `true`, this option must be present for the variant to match |
+| `repeat`      | If `true`, the option can be specified multiple times |
+| `value`       | Validation for the option's value (see [Matchers](#matchers)) |
+| `description` | Human-readable explanation shown in `--help` output |
 
 Options not defined by `allow` are rejected automatically (whitelist).
 
-#### `positional(required: false, repeat: false, value: nil)`
+#### `positional(required: false, repeat: false, value: nil, description: nil)`
 
 Defines an allowed positional argument.
 
-| Parameter  | Description |
-|------------|-------------|
-| `required` | If `true`, the argument must be present |
-| `repeat`   | If `true`, consumes all remaining positional arguments |
-| `value`    | Validation for the argument's value (see [Matchers](#matchers)) |
+| Parameter     | Description |
+|---------------|-------------|
+| `required`    | If `true`, the argument must be present |
+| `repeat`      | If `true`, consumes all remaining positional arguments |
+| `value`       | Validation for the argument's value (see [Matchers](#matchers)) |
+| `description` | Human-readable explanation shown in `--help` output |
 
 Positional arguments not covered by definitions are rejected.
 

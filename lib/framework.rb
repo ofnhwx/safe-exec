@@ -17,14 +17,15 @@ module SafeExec
   end
 
   class OptionDef
-    attr_reader :flags, :required, :repeat, :matcher, :raw_value
+    attr_reader :flags, :required, :repeat, :matcher, :raw_value, :description
 
-    def initialize(*flags, required: false, repeat: false, value: nil)
+    def initialize(*flags, required: false, repeat: false, value: nil, description: nil)
       @flags = flags
       @required = required
       @repeat = repeat
       @raw_value = value
       @matcher = Matcher.normalize(value)
+      @description = description
     end
 
     def takes_arg?
@@ -33,13 +34,14 @@ module SafeExec
   end
 
   class PositionalDef
-    attr_reader :required, :repeat, :matcher, :raw_value
+    attr_reader :required, :repeat, :matcher, :raw_value, :description
 
-    def initialize(required: false, repeat: false, value: nil)
+    def initialize(required: false, repeat: false, value: nil, description: nil)
       @required = required
       @repeat = repeat
       @raw_value = value
       @matcher = Matcher.normalize(value)
+      @description = description
     end
   end
 
@@ -58,12 +60,12 @@ module SafeExec
       @subcommand_tokens.concat(tokens)
     end
 
-    def allow(*flags, required: false, repeat: false, value: nil)
-      @option_defs << OptionDef.new(*flags, required:, repeat:, value:)
+    def allow(*flags, required: false, repeat: false, value: nil, description: nil)
+      @option_defs << OptionDef.new(*flags, required:, repeat:, value:, description:)
     end
 
-    def positional(required: false, repeat: false, value: nil)
-      @positional_defs << PositionalDef.new(required:, repeat:, value:)
+    def positional(required: false, repeat: false, value: nil, description: nil)
+      @positional_defs << PositionalDef.new(required:, repeat:, value:, description:)
     end
 
     def subcommand_matched?(args)

@@ -2,8 +2,8 @@
 
 command "fd" do
   variant "search" do
-    # pattern + optional paths (at least one non-flag arg required)
-    positional required: true, repeat: true, value: /\A[^-]/
+    positional required: true, repeat: true, value: /\A[^-]/,
+               description: "pattern, then optional target paths (no leading dash)"
 
     # search options
     allow "-H", "--hidden"
