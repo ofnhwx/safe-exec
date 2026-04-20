@@ -38,7 +38,7 @@ ln -s /path/to/safe-exec/safe-exec ~/.local/bin/safe-exec
 ### 例: `commands/gh_api.rb`
 
 ```ruby
-command "gh", "api" do
+command do
   variant "GET (read-only)" do
     allow "--cache N"
     allow "--jq EXPR"
@@ -53,10 +53,10 @@ command "gh", "api" do
 end
 ```
 
-### サブコマンド選択子の例
+### サブコマンド選択子の例（`commands/gh.rb`）
 
 ```ruby
-command "gh" do
+command do
   variant "pr list" do
     subcommand "pr", "list"
     allow "--state STATE"
@@ -72,9 +72,9 @@ end
 
 ### DSL リファレンス
 
-#### `command(*base_command, &block)`
+#### `command(&block)`
 
-コマンドを定義します。`base_command` は実際に `exec` するコマンドです。
+コマンドを定義します。`exec` に渡されるのはユーザーが入力したトークン列そのもの（最初の `-` / `/` 引数までの prefix）です。`safe-exec gh api ...` は `gh api` を、`safe-exec gh_api ...` は `gh_api` を実行します。`commands/gh_api.rb` はルール定義を置く場所に過ぎず、入力からファイルへのルーティングはトークンを `_` で結合して行われます。`commands/ghx.rb -> gh.rb` のような symlink を張れば、`safe-exec ghx ...` は `gh` のルールで検証しつつ本物の `ghx` バイナリを実行します。
 
 #### `variant(label, &block)`
 
@@ -196,6 +196,10 @@ safe-exec gh api /repos/... -> commands/gh_api.rb（commands/gh.rb より優先�
 ```
 
 `-` または `/` で始まる引数に達するとプレフィックスの探索を終了します。
+
+解決された prefix トークン列は**そのまま** `exec` に渡されます。`safe-exec gh api /repos/...` は `gh api /repos/...` を実行し、`safe-exec gh_api /repos/...` は `gh_api /repos/...` を実行します（どちらの場合も検証には `commands/gh_api.rb` が使われます）。
+
+`commands/ghx.rb -> gh.rb` のような symlink を張れば、`gh` のルールを再利用しつつ `ghx` バイナリを実行できます。
 
 ## テスト
 

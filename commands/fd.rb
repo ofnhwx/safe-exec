@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-command "fd" do
+command do
   variant "search" do
     positional required: true, repeat: true, value: /\A[^-]/,
                description: "pattern, then optional target paths (no leading dash)"

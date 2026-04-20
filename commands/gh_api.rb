@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-command "gh", "api" do
+command do
   variant "GET (read-only)" do
     allow "--cache N"
     allow "--jq EXPR"

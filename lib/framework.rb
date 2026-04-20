@@ -141,7 +141,8 @@ module SafeExec
   end
 
   class Command
-    attr_reader :base_command, :variants
+    attr_accessor :base_command
+    attr_reader :variants
 
     def initialize(*base_command, &block)
       @base_command = base_command
@@ -203,15 +204,18 @@ module SafeExec
       while tokens.first && !tokens.first.start_with?("-") && !tokens.first.start_with?("/")
         prefix << tokens.shift
         candidate = File.join(commands_dir, "#{prefix.join('_')}.rb")
-        best = { file: candidate, args: tokens.dup } if File.exist?(candidate)
+        best = { file: candidate, args: tokens.dup, prefix: prefix.dup } if File.exist?(candidate)
       end
 
       best
     end
 
-    def load_command(file)
+    def load_command(file, base_command = nil)
       self.current_command = nil
       load file
+      return nil unless current_command
+
+      current_command.base_command = base_command || File.basename(file, ".rb").split("_")
       current_command
     end
 
@@ -233,6 +237,6 @@ module SafeExec
   end
 end
 
-def command(*base_command, &block)
-  SafeExec.current_command = SafeExec::Command.new(*base_command, &block)
+def command(&block)
+  SafeExec.current_command = SafeExec::Command.new(&block)
 end

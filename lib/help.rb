@@ -33,7 +33,7 @@ module SafeExec
       best = SafeExec.resolve_command(commands_dir, args)
       abort "safe-exec: unknown command: #{args.join(' ')}" unless best
 
-      cmd = SafeExec.load_command(best[:file])
+      cmd = SafeExec.load_command(best[:file], best[:prefix])
       abort "safe-exec: broken definition: #{best[:file]}" unless cmd
 
       show_command(cmd)

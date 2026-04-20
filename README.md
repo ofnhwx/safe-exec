@@ -38,7 +38,7 @@ Command definitions are Ruby files in `commands/`. Each file defines a command w
 ### Example: `commands/gh_api.rb`
 
 ```ruby
-command "gh", "api" do
+command do
   variant "GET (read-only)" do
     allow "--cache N"
     allow "--jq EXPR"
@@ -53,10 +53,10 @@ command "gh", "api" do
 end
 ```
 
-### Example with subcommand selectors
+### Example with subcommand selectors (`commands/gh.rb`)
 
 ```ruby
-command "gh" do
+command do
   variant "pr list" do
     subcommand "pr", "list"
     allow "--state STATE"
@@ -72,9 +72,9 @@ end
 
 ### DSL reference
 
-#### `command(*base_command, &block)`
+#### `command(&block)`
 
-Defines a command. `base_command` is the actual command to `exec`.
+Defines a command. The tokens the user typed (up to the first `-`/`/` argument) are what safe-exec passes to `exec` — `safe-exec gh api ...` runs `gh api`, `safe-exec gh_api ...` runs `gh_api`. The file `commands/gh_api.rb` is just where the rules live; routing from input to file happens by joining the tokens with `_`. A symlink like `commands/ghx.rb -> gh.rb` reuses gh's rules for `safe-exec ghx ...` while executing the real `ghx` binary.
 
 #### `variant(label, &block)`
 
@@ -196,6 +196,10 @@ safe-exec gh api /repos/... -> commands/gh_api.rb (preferred over commands/gh.rb
 ```
 
 Arguments starting with `-` or `/` stop the prefix search.
+
+The resolved prefix tokens are passed to `exec` **verbatim**. `safe-exec gh api /repos/...` runs `gh api /repos/...`; `safe-exec gh_api /repos/...` runs `gh_api /repos/...` (both use `commands/gh_api.rb` for validation).
+
+A symlink such as `commands/ghx.rb -> gh.rb` reuses the rules of `gh` but executes the `ghx` binary instead.
 
 ## Testing
 
