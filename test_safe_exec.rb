@@ -305,6 +305,34 @@ assert_deny "--version is denied",
   "fd", %w[--version]
 assert_hook "--help triggers deny hook",
   "fd", %w[--help], expected_variant: nil
+assert_deny "abbreviated long option is denied",
+  "gh_api", %w[--pagi /repos/owner/repo/pulls]
+assert_deny "ambiguous abbreviation is denied",
+  "fd", %w[--no-i pattern]
+assert_deny "needless argument is denied without crash",
+  "fd", %w[--hidden=x pattern]
+
+def assert_matcher(label, matcher, value, expected:)
+  actual = matcher.call(value)
+
+  if actual == expected
+    $pass += 1
+    puts "  PASS: #{label}"
+  else
+    $fail += 1
+    puts "  FAIL: #{label} — expected #{expected}, got #{actual}"
+  end
+end
+
+puts "\nWITHIN_PROJECT matcher:"
+assert_matcher "relative path inside project",
+  SafeExec::Matchers::WITHIN_PROJECT, "lib/framework.rb", expected: true
+assert_matcher "current directory itself",
+  SafeExec::Matchers::WITHIN_PROJECT, ".", expected: true
+assert_matcher "sibling directory sharing prefix is rejected",
+  SafeExec::Matchers::WITHIN_PROJECT, "#{Dir.pwd}-evil/file", expected: false
+assert_matcher "parent escape is rejected",
+  SafeExec::Matchers::WITHIN_PROJECT, "../outside", expected: false
 
 puts
 puts "#{$pass} passed, #{$fail} failed"

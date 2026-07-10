@@ -86,6 +86,8 @@ module SafeExec
       seen = []
       valid = true
       parser = OptionParser.new
+      # 省略形(--pagi 等)を許可すると、実コマンド側で別オプションに解決される余地があるため禁止
+      parser.require_exact = true
 
       # OptionParser は未定義でも --help/-h/--version を自動処理して exit 0 するため、
       # allow 判定をすり抜ける。明示的に潰して unknown 扱いに落とす
@@ -113,7 +115,7 @@ module SafeExec
       return false if @option_defs.any? { |opt| opt.required && !seen.include?(opt) }
 
       positionals_match?(rest)
-    rescue OptionParser::InvalidOption, OptionParser::MissingArgument
+    rescue OptionParser::ParseError
       false
     end
 
@@ -186,7 +188,7 @@ module SafeExec
         warn "safe-exec: DENY — options invalid for variant #{subcommand_matched.label.inspect}"
         SafeExec::Help.show_variant(subcommand_matched, io: $stderr)
       else
-        warn "safe-exec: no matching variant for: #{command_line.join(' ')}"
+        warn "safe-exec: DENY — no matching variant for: #{command_line.join(' ')}"
         warn "  run `safe-exec --help #{@base_command.join(' ')}` to see available variants"
       end
       exit 1
