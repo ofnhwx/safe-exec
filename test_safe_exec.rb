@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require "pty"
 require "stringio"
 require "tmpdir"
 require_relative "lib/framework"
@@ -9,12 +10,6 @@ require_relative "lib/matchers"
 module Kernel
   def exec(*args)
     throw :exec_called, args
-  end
-end
-
-module SafeExec
-  def self.run_with_input(command_line, input)
-    throw :exec_called, [*command_line, { input: }]
   end
 end
 
@@ -52,6 +47,11 @@ TEST_FIXTURES["sub"] = SafeExec::Command.new("sub") do
       JSON array
       of edits
     TEXT
+  end
+
+  variant "pipe" do
+    subcommand "pipe"
+    stdin
   end
 end
 
@@ -179,12 +179,12 @@ ensure
   SafeExec.instance_variable_set(:@hooks, [])
 end
 
-def assert_stdin(label, command_file, args, input:, expected:)
+def assert_stdin(label, command_file, args, stdin:, expected:)
   cmd = load_test_command(command_file)
 
   result = catch(:exec_called) do
     begin
-      $stdin = StringIO.new(input)
+      $stdin = stdin
       $stderr = StringIO.new
       cmd.execute(args)
     rescue SystemExit
@@ -357,12 +357,37 @@ assert_error_message "option-first → unmatch message",
   expected_substrings: ["no matching variant", "run `safe-exec --help sub`"]
 
 puts "\nstdin:"
-assert_stdin "required stdin is passed to the command",
-  "sub", %w[feed], input: "[]", expected: ["sub", "feed", { input: "[]" }]
-assert_stdin "empty stdin is denied",
-  "sub", %w[feed], input: "", expected: :denied
-assert_stdin "whitespace-only stdin is denied",
-  "sub", %w[feed], input: " \n", expected: :denied
+pipe_reader, pipe_writer = IO.pipe
+pipe_writer.close
+dev_null = File.open(File::NULL)
+dev_zero = File.open("/dev/zero")
+regular_file = File.open(__FILE__)
+pty_master, pty_slave = PTY.open
+
+assert_stdin "required: pipe is allowed",
+  "sub", %w[feed], stdin: pipe_reader, expected: ["sub", "feed"]
+assert_stdin "required: file is allowed",
+  "sub", %w[feed], stdin: regular_file, expected: ["sub", "feed"]
+assert_stdin "required: /dev/null is denied",
+  "sub", %w[feed], stdin: dev_null, expected: :denied
+assert_stdin "required: terminal is denied",
+  "sub", %w[feed], stdin: pty_slave, expected: :denied
+assert_stdin "optional: pipe is allowed",
+  "sub", %w[pipe], stdin: pipe_reader, expected: ["sub", "pipe"]
+assert_stdin "optional: /dev/null is allowed",
+  "sub", %w[pipe], stdin: dev_null, expected: ["sub", "pipe"]
+assert_stdin "undefined: /dev/null is allowed",
+  "sub", %w[whoami], stdin: dev_null, expected: ["sub", "whoami"]
+assert_stdin "undefined: terminal is allowed",
+  "sub", %w[whoami], stdin: pty_slave, expected: ["sub", "whoami"]
+assert_stdin "undefined: pipe is denied",
+  "sub", %w[whoami], stdin: pipe_reader, expected: :denied
+assert_stdin "undefined: file is denied",
+  "sub", %w[whoami], stdin: regular_file, expected: :denied
+assert_stdin "undefined: other character device is denied",
+  "sub", %w[whoami], stdin: dev_zero, expected: :denied
+
+[pipe_reader, dev_null, dev_zero, regular_file, pty_master, pty_slave].each(&:close)
 assert_error_message "stdin is shown in help",
   "sub", %w[feed extra],
   expected_substrings: ["    Stdin: required\n      JSON array\n      of edits\n"]

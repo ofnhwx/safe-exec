@@ -180,17 +180,19 @@ module SafeExec
       subcommand_matched = matched || @variants.find { |v| v.subcommand_matched?(args) }
       command_line = [*@base_command, *args]
 
-      input = nil
-      if matched&.stdin_required?
-        input = $stdin.read
-        if input.strip.empty?
-          if !dry_run
-            SafeExec.run_hooks(command_line, nil)
-          end
-          warn "safe-exec: DENY — stdin is required for variant #{matched.label.inspect}"
-          SafeExec::Help.show_variant(matched, io: $stderr)
-          exit 1
+      stdin_error =
+        if matched&.stdin_required? && SafeExec.no_input?($stdin)
+          "stdin is required"
+        elsif matched && !matched.stdin_def && !SafeExec.no_input?($stdin)
+          "stdin is not allowed"
         end
+      if stdin_error
+        if !dry_run
+          SafeExec.run_hooks(command_line, nil)
+        end
+        warn "safe-exec: DENY — #{stdin_error} for variant #{matched.label.inspect}"
+        SafeExec::Help.show_variant(matched, io: $stderr)
+        exit 1
       end
 
       if dry_run
@@ -211,12 +213,7 @@ module SafeExec
 
       if matched
         SafeExec.run_hooks(command_line, matched.label)
-        # 空かどうかを確かめるために読んだ分は exec すると届かないので、子プロセスに渡す
-        if input
-          SafeExec.run_with_input(command_line, input)
-        else
-          exec(*command_line)
-        end
+        exec(*command_line)
       end
 
       SafeExec.run_hooks(command_line, nil)
@@ -256,13 +253,12 @@ module SafeExec
       best
     end
 
-    def run_with_input(command_line, input)
-      IO.popen(command_line, "w") do |io|
-        io.write(input)
-      rescue Errno::EPIPE
-        nil
-      end
-      exit($?.exitstatus || 1)
+    # 標準入力が端末か /dev/null で、入力が渡されていないか
+    def no_input?(io)
+      return true if io.tty?
+
+      stat = io.stat
+      stat.chardev? && stat.rdev == File.stat(File::NULL).rdev
     end
 
     def load_command(file, base_command = nil)

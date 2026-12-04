@@ -135,10 +135,18 @@ Defines the standard input.
 
 | Parameter     | Description |
 |---------------|-------------|
-| `required`    | If `true`, empty (or whitespace-only) stdin is rejected |
+| `required`    | If `true`, stdin from a terminal or `/dev/null` is rejected |
 | `description` | Human-readable explanation shown in `--help` output |
 
-For a variant with `required: true`, safe-exec reads stdin to check that it is not empty. Since the data read would not reach the command through `exec`, safe-exec starts the command as a child process, passes the data to its stdin, and exits with its exit code. Variants without `stdin` leave stdin untouched and `exec` as before.
+safe-exec never reads stdin. It decides only by what stdin is connected to.
+
+| Definition | Terminal, `/dev/null` | Anything else (pipe, file, ...) |
+|------------|-----------------------|---------------------------------|
+| no `stdin` | allowed | denied |
+| `stdin required: true` | denied | allowed |
+| `stdin` | allowed | allowed |
+
+Whether the content is empty is not checked. An empty pipe is allowed with `required: true` and denied without `stdin`.
 
 ### Matchers
 
