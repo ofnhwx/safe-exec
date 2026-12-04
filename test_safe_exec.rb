@@ -521,6 +521,14 @@ Dir.mktmpdir("shims", __dir__) do |shims_dir|
       shim, %w[--help], path: path, expected_substrings: ["Variant: search"]
     assert_shim "--dry-run checks the command",
       shim, %w[--dry-run pattern], path: path, expected_substrings: ["would execute: fd pattern"]
+    assert_shim "--help after arguments shows variants of the command",
+      shim, %w[pattern --help], path: path, expected_substrings: ["Variant: search"]
+    assert_shim "--dry-run after arguments checks the command",
+      shim, %w[pattern --dry-run], path: path, expected_substrings: ["would execute: fd pattern"]
+    assert_shim "--help wins over --dry-run",
+      shim, %w[--dry-run pattern --help], path: path, expected_substrings: ["Variant: search"]
+    assert_shim "direct call does not take --help after arguments",
+      File.join(__dir__, "safe-exec"), %w[fd pattern --help], path: path, expected_substrings: ["safe-exec: DENY"]
     assert_shim "denies what the command does not allow",
       shim, %w[--exec rm], path: path, expected_substrings: ["safe-exec: DENY"]
   end

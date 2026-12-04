@@ -19,6 +19,15 @@ mode = case args.first
 # shims/ の symlink の名前で呼ばれたら、その名前のコマンドとして扱う
 name = File.basename($0)
 unless name == "safe-exec"
+  # --help、--dry-run はサブコマンドのあとに打たれることが多いので、shim では位置を問わず抜いて safe-exec のものにする
+  help = args.delete("--help")
+  dry_run = args.delete("--dry-run")
+  if help
+    mode = :help
+  elsif dry_run
+    mode = :dry_run
+  end
+
   args.unshift(name)
   shims_dir = File.expand_path(File.dirname($0))
   # exec する本物のコマンドとその子プロセスが、shims/ に戻ってこないように外す

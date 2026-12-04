@@ -27,7 +27,7 @@ export PATH="/path/to/safe-exec/shims:$PATH"
 ```
 
 - `head -n 5` is checked the same way as `safe-exec head -n 5`
-- `head --help` and `head --dry-run ...` are the same as `safe-exec --help head` and `safe-exec --dry-run head ...`
+- `--help` and `--dry-run` are taken by safe-exec wherever they appear in the arguments. `gh api --help` is the same as `safe-exec --help gh api`, and `head -n 5 --dry-run` is the same as `safe-exec --dry-run head -n 5`. When both are given, `--help` is used
 - Before `exec`ing the real command, safe-exec removes `shims/` from PATH, so that the real command and its child processes do not come back to `shims/`
 - Only `.keep` in `shims/` is tracked in the repository
 
