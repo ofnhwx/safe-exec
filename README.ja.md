@@ -17,6 +17,20 @@ Claude Code などの AI エージェントは、特定のコマンドの実行�
 ln -s /path/to/safe-exec/safe-exec ~/.local/bin/safe-exec
 ```
 
+### コマンド名で呼ぶ(shims)
+
+`shims/` に safe-exec への symlink をコマンド名で張り、`shims/` を PATH の前の方に足すと、`safe-exec` を付けずにそのコマンド名で呼べます。
+
+```sh
+ln -s ../safe-exec /path/to/safe-exec/shims/head
+export PATH="/path/to/safe-exec/shims:$PATH"
+```
+
+- `head -n 5` は `safe-exec head -n 5` と同じように検証されます
+- `head --help`、`head --dry-run ...` は `safe-exec --help head`、`safe-exec --dry-run head ...` と同じです
+- 本物のコマンドを `exec` する前に、`shims/` を PATH から外します。本物のコマンドやその子プロセスが `shims/` に戻ってこないためです
+- `shims/` は `.keep` 以外をリポジトリで管理しません
+
 ### Claude Code との連携
 
 `~/.claude/settings.json` に追加:

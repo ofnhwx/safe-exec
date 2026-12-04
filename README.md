@@ -17,6 +17,20 @@ AI agents like Claude Code are often restricted from running certain commands. s
 ln -s /path/to/safe-exec/safe-exec ~/.local/bin/safe-exec
 ```
 
+### Calling by command name (shims)
+
+Put symlinks to safe-exec in `shims/`, named after the commands, and add `shims/` to the front of PATH. Then the commands can be called by name without `safe-exec`.
+
+```sh
+ln -s ../safe-exec /path/to/safe-exec/shims/head
+export PATH="/path/to/safe-exec/shims:$PATH"
+```
+
+- `head -n 5` is checked the same way as `safe-exec head -n 5`
+- `head --help` and `head --dry-run ...` are the same as `safe-exec --help head` and `safe-exec --dry-run head ...`
+- Before `exec`ing the real command, safe-exec removes `shims/` from PATH, so that the real command and its child processes do not come back to `shims/`
+- Only `.keep` in `shims/` is tracked in the repository
+
 ### Claude Code integration
 
 Add to `~/.claude/settings.json`:

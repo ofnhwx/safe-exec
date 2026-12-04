@@ -1,2 +1,4 @@
 /custom/*
 !/custom/.keep
+/shims/*
+!/shims/.keep

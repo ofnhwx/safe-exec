@@ -205,6 +205,19 @@ def assert_stdin(label, command_file, args, stdin:, expected:)
   end
 end
 
+def assert_shim(label, shim, args, path:, expected_substrings:)
+  output = IO.popen({ "PATH" => path }, [shim, *args], err: [:child, :out], in: File::NULL, &:read)
+
+  missing = expected_substrings.reject { |s| output.include?(s) }
+  if missing.empty?
+    $pass += 1
+    puts "  PASS: #{label}"
+  else
+    $fail += 1
+    puts "  FAIL: #{label} — missing #{missing.inspect} in output:\n#{output}"
+  end
+end
+
 def assert_resolve(label, args, expected_file:, dirs: [COMMANDS_DIR])
   result = SafeExec.resolve_command(dirs, args)
 
@@ -429,6 +442,29 @@ assert_matcher "sibling directory sharing prefix is rejected",
   SafeExec::Matchers::WITHIN_PROJECT, "#{Dir.pwd}-evil/file", expected: false
 assert_matcher "parent escape is rejected",
   SafeExec::Matchers::WITHIN_PROJECT, "../outside", expected: false
+
+puts "\nshims:"
+Dir.mktmpdir("shims", __dir__) do |shims_dir|
+  Dir.mktmpdir("real", __dir__) do |real_dir|
+    shim = File.join(shims_dir, "fd")
+    File.symlink(File.join(__dir__, "safe-exec"), shim)
+    # 本物の fd の代わりに、渡された PATH を出す
+    real = File.join(real_dir, "fd")
+    File.write(real, "#!/bin/sh\necho \"PATH=$PATH\"\n")
+    File.chmod(0o755, real)
+    ruby_dir = RbConfig::CONFIG["bindir"]
+    path = [shims_dir, real_dir, ruby_dir].join(File::PATH_SEPARATOR)
+
+    assert_shim "runs the real command with shims removed from PATH",
+      shim, %w[pattern], path: path, expected_substrings: ["PATH=#{real_dir}#{File::PATH_SEPARATOR}#{ruby_dir}\n"]
+    assert_shim "--help shows variants of the command",
+      shim, %w[--help], path: path, expected_substrings: ["Variant: search"]
+    assert_shim "--dry-run checks the command",
+      shim, %w[--dry-run pattern], path: path, expected_substrings: ["would execute: fd pattern"]
+    assert_shim "denies what the command does not allow",
+      shim, %w[--exec rm], path: path, expected_substrings: ["safe-exec: DENY"]
+  end
+end
 
 puts
 puts "#{$pass} passed, #{$fail} failed"

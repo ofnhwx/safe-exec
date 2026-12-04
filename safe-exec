@@ -18,6 +18,18 @@ mode = case args.first
        else :run
        end
 
+# shims/ の symlink の名前で呼ばれたら、その名前のコマンドとして扱う
+name = File.basename($0)
+unless name == "safe-exec"
+  args.unshift(name)
+  shims_dir = File.expand_path(File.dirname($0))
+  # exec する本物のコマンドとその子プロセスが、shims/ に戻ってこないように外す
+  ENV["PATH"] = ENV["PATH"]
+    &.split(File::PATH_SEPARATOR)
+    .reject { |path| File.expand_path(path) == shims_dir }
+    .join(File::PATH_SEPARATOR)
+end
+
 if mode == :help
   require_relative "lib/help"
   SafeExec::Help.run(dir, args)
