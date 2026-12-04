@@ -45,8 +45,17 @@ module SafeExec
     end
   end
 
+  class StdinDef
+    attr_reader :required, :description
+
+    def initialize(required: false, description: nil)
+      @required = required
+      @description = description
+    end
+  end
+
   class Variant
-    attr_reader :label, :description, :option_defs, :positional_defs, :subcommand_tokens
+    attr_reader :label, :description, :option_defs, :positional_defs, :subcommand_tokens, :stdin_def
 
     def initialize(label, description: nil, &block)
       @label = label
@@ -54,7 +63,16 @@ module SafeExec
       @option_defs = []
       @positional_defs = []
       @subcommand_tokens = []
+      @stdin_def = nil
       instance_eval(&block)
+    end
+
+    def stdin(required: false, description: nil)
+      @stdin_def = StdinDef.new(required:, description:)
+    end
+
+    def stdin_required?
+      @stdin_def&.required == true
     end
 
     def subcommand(*tokens)
@@ -162,6 +180,19 @@ module SafeExec
       subcommand_matched = matched || @variants.find { |v| v.subcommand_matched?(args) }
       command_line = [*@base_command, *args]
 
+      input = nil
+      if matched&.stdin_required?
+        input = $stdin.read
+        if input.strip.empty?
+          if !dry_run
+            SafeExec.run_hooks(command_line, nil)
+          end
+          warn "safe-exec: DENY — stdin is required for variant #{matched.label.inspect}"
+          SafeExec::Help.show_variant(matched, io: $stderr)
+          exit 1
+        end
+      end
+
       if dry_run
         if matched
           puts "safe-exec: ALLOW — variant #{matched.label.inspect} matched"
@@ -180,7 +211,12 @@ module SafeExec
 
       if matched
         SafeExec.run_hooks(command_line, matched.label)
-        exec(*command_line)
+        # 空かどうかを確かめるために読んだ分は exec すると届かないので、子プロセスに渡す
+        if input
+          SafeExec.run_with_input(command_line, input)
+        else
+          exec(*command_line)
+        end
       end
 
       SafeExec.run_hooks(command_line, nil)
@@ -218,6 +254,15 @@ module SafeExec
       end
 
       best
+    end
+
+    def run_with_input(command_line, input)
+      IO.popen(command_line, "w") do |io|
+        io.write(input)
+      rescue Errno::EPIPE
+        nil
+      end
+      exit($?.exitstatus || 1)
     end
 
     def load_command(file, base_command = nil)

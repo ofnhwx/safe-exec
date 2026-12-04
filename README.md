@@ -129,6 +129,17 @@ Defines an allowed positional argument.
 
 Positional arguments not covered by definitions are rejected.
 
+#### `stdin(required: false, description: nil)`
+
+Defines the standard input.
+
+| Parameter     | Description |
+|---------------|-------------|
+| `required`    | If `true`, empty (or whitespace-only) stdin is rejected |
+| `description` | Human-readable explanation shown in `--help` output |
+
+For a variant with `required: true`, safe-exec reads stdin to check that it is not empty. Since the data read would not reach the command through `exec`, safe-exec starts the command as a child process, passes the data to its stdin, and exits with its exit code. Variants without `stdin` leave stdin untouched and `exec` as before.
+
 ### Matchers
 
 The `value` parameter accepts several types:

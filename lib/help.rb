@@ -84,6 +84,11 @@ module SafeExec
           io.puts parts.join
         end
       end
+
+      if variant.stdin_def
+        io.puts "    Stdin:#{' required' if variant.stdin_def.required}"
+        variant.stdin_def.description&.each_line { |line| io.puts "      #{line.chomp}" }
+      end
     end
   end
 end

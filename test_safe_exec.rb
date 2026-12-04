@@ -12,6 +12,12 @@ module Kernel
   end
 end
 
+module SafeExec
+  def self.run_with_input(command_line, input)
+    throw :exec_called, [*command_line, { input: }]
+  end
+end
+
 COMMANDS_DIR = File.join(__dir__, "commands")
 
 TEST_FIXTURES = {}
@@ -38,6 +44,14 @@ TEST_FIXTURES["sub"] = SafeExec::Command.new("sub") do
 
   variant "whoami" do
     subcommand "whoami"
+  end
+
+  variant "feed" do
+    subcommand "feed"
+    stdin required: true, description: <<~TEXT
+      JSON array
+      of edits
+    TEXT
   end
 end
 
@@ -163,6 +177,32 @@ def assert_no_hook_in_dry_run(label, command_file, args)
   end
 ensure
   SafeExec.instance_variable_set(:@hooks, [])
+end
+
+def assert_stdin(label, command_file, args, input:, expected:)
+  cmd = load_test_command(command_file)
+
+  result = catch(:exec_called) do
+    begin
+      $stdin = StringIO.new(input)
+      $stderr = StringIO.new
+      cmd.execute(args)
+    rescue SystemExit
+      nil
+    ensure
+      $stdin = STDIN
+      $stderr = STDERR
+    end
+    :denied
+  end
+
+  if result == expected
+    $pass += 1
+    puts "  PASS: #{label}"
+  else
+    $fail += 1
+    puts "  FAIL: #{label} — expected #{expected.inspect}, got #{result.inspect}"
+  end
 end
 
 def assert_resolve(label, args, expected_file:, dirs: [COMMANDS_DIR])
@@ -315,6 +355,17 @@ assert_error_message "no subcommand match → unmatch message",
 assert_error_message "option-first → unmatch message",
   "sub", %w[--flag alpha],
   expected_substrings: ["no matching variant", "run `safe-exec --help sub`"]
+
+puts "\nstdin:"
+assert_stdin "required stdin is passed to the command",
+  "sub", %w[feed], input: "[]", expected: ["sub", "feed", { input: "[]" }]
+assert_stdin "empty stdin is denied",
+  "sub", %w[feed], input: "", expected: :denied
+assert_stdin "whitespace-only stdin is denied",
+  "sub", %w[feed], input: " \n", expected: :denied
+assert_error_message "stdin is shown in help",
+  "sub", %w[feed extra],
+  expected_substrings: ["    Stdin: required\n      JSON array\n      of edits\n"]
 
 puts "\nOptionParser bypass:"
 assert_deny "--help is denied (not auto-handled)",
