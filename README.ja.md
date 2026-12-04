@@ -162,6 +162,23 @@ safe-exec は標準入力を読まず、何につながっているかだけで�
 
 中身が空かどうかは見ません。空のパイプも、`required: true` では許可され、`stdin` なしでは拒否されます。
 
+#### `passthrough`
+
+サブコマンドのあとの引数と標準入力を検証せずに通します。shim の名前で呼ばれたとき(`gh pr view ...`)だけ有効で、`safe-exec gh pr view ...` と直接呼んだときは、このバリアントはないものとして扱います。
+
+shim の名前で呼ばれたときは、Claude Code のような呼び出し元が、`gh pr view` というコマンド名で実行の可否を判断できます。`safe-exec gh pr view ...` と直接呼ぶと、呼び出し元から見えるのは `safe-exec` なので、`gh pr view` としては判断されません。ここで検証せずに通すと、`safe-exec` を許可しただけで `passthrough` を書いたサブコマンドが何でも実行できてしまうため、直接呼んだときは `passthrough` を使いません。
+
+```ruby
+command do
+  variant "pr view" do
+    subcommand "pr", "view"
+    passthrough
+  end
+end
+```
+
+`allow`、`positional`、`stdin` と同じバリアントには書けません。書くと定義の読み込みでエラーになります。
+
 ### マッチャー
 
 `value` パラメータには以下の型を指定できます:

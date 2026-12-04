@@ -61,6 +61,10 @@ module SafeExec
         io.puts "    Subcommand: #{variant.subcommand_tokens.join(' ')}"
       end
 
+      if variant.passthrough?
+        io.puts "    Passthrough: shim only"
+      end
+
       if variant.option_defs.any?
         io.puts "    Options:"
         variant.option_defs.each do |opt|

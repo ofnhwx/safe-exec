@@ -64,7 +64,20 @@ module SafeExec
       @positional_defs = []
       @subcommand_tokens = []
       @stdin_def = nil
+      @passthrough = false
       instance_eval(&block)
+
+      if @passthrough && (@option_defs.any? || @positional_defs.any? || @stdin_def)
+        raise ArgumentError, "variant #{label.inspect}: passthrough cannot be combined with allow, positional or stdin"
+      end
+    end
+
+    def passthrough
+      @passthrough = true
+    end
+
+    def passthrough?
+      @passthrough
     end
 
     def stdin(required: false, description: nil)
@@ -95,6 +108,8 @@ module SafeExec
 
     def match?(args)
       return false unless subcommand_matched?(args)
+      return true if @passthrough
+
       data_args = args[@subcommand_tokens.length..]
       options_and_positionals_valid?(data_args)
     end
@@ -105,11 +120,9 @@ module SafeExec
       seen = []
       valid = true
       parser = OptionParser.new
-      # 省略形(--pagi 等)を許可すると、実コマンド側で別オプションに解決される余地があるため禁止
-      parser.require_exact = true
+      parser.require_exact = true # 省略形(--pagi 等)を許可すると、実コマンド側で別オプションに解決される余地があるため禁止
 
-      # OptionParser は未定義でも --help/-h/--version を自動処理して exit 0 するため、
-      # allow 判定をすり抜ける。明示的に潰して unknown 扱いに落とす
+      # OptionParser は定義していない -h、--help、--version も受け付けて exit 0 し、検証を抜けてしまうため、未定義のオプションとして拒否する
       %w[-h --help --version].each do |flag|
         parser.on(flag) { raise OptionParser::InvalidOption }
       end
@@ -175,15 +188,16 @@ module SafeExec
       @variants << Variant.new(label, description:, &block)
     end
 
-    def execute(args, dry_run: false)
-      matched = @variants.find { |v| v.match?(args) }
-      subcommand_matched = matched || @variants.find { |v| v.subcommand_matched?(args) }
+    def execute(args, dry_run: false, shim: false)
+      variants = shim ? @variants : @variants.reject(&:passthrough?)
+      matched = variants.find { |v| v.match?(args) }
+      subcommand_matched = matched || variants.find { |v| v.subcommand_matched?(args) }
       command_line = [*@base_command, *args]
 
       stdin_error =
         if matched&.stdin_required? && SafeExec.no_input?($stdin)
           "stdin is required"
-        elsif matched && !matched.stdin_def && !SafeExec.no_input?($stdin)
+        elsif matched && !matched.passthrough? && !matched.stdin_def && !SafeExec.no_input?($stdin)
           "stdin is not allowed"
         end
       if stdin_error
@@ -253,7 +267,6 @@ module SafeExec
       best
     end
 
-    # 標準入力が端末か /dev/null で、入力が渡されていないか
     def no_input?(io)
       return true if io.tty?
 

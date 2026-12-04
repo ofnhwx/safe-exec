@@ -53,16 +53,21 @@ TEST_FIXTURES["sub"] = SafeExec::Command.new("sub") do
     subcommand "pipe"
     stdin
   end
+
+  variant "pass" do
+    subcommand "pass"
+    passthrough
+  end
 end
 
 $pass = 0
 $fail = 0
 
-def assert_allow(label, command_file, args)
+def assert_allow(label, command_file, args, shim: false)
   cmd = load_test_command(command_file)
 
   result = catch(:exec_called) do
-    cmd.execute(args)
+    cmd.execute(args, shim: shim)
     nil
   end
 
@@ -75,12 +80,12 @@ def assert_allow(label, command_file, args)
   end
 end
 
-def assert_deny(label, command_file, args)
+def assert_deny(label, command_file, args, shim: false)
   cmd = load_test_command(command_file)
 
   result = catch(:exec_called) do
     begin
-      cmd.execute(args)
+      cmd.execute(args, shim: shim)
     rescue SystemExit
       nil
     end
@@ -179,14 +184,14 @@ ensure
   SafeExec.instance_variable_set(:@hooks, [])
 end
 
-def assert_stdin(label, command_file, args, stdin:, expected:)
+def assert_stdin(label, command_file, args, stdin:, expected:, shim: false)
   cmd = load_test_command(command_file)
 
   result = catch(:exec_called) do
     begin
       $stdin = stdin
       $stderr = StringIO.new
-      cmd.execute(args)
+      cmd.execute(args, shim: shim)
     rescue SystemExit
       nil
     ensure
@@ -268,6 +273,30 @@ def assert_load(label, file, expect_nil:)
     $fail += 1
     puts "  FAIL: #{label} — expected #{expect_nil ? 'nil' : 'command'}"
   end
+end
+
+def assert_variant_help(label, command_file, variant_label, expected_substrings:)
+  variant = load_test_command(command_file).variants.find { |v| v.label == variant_label }
+  io = StringIO.new
+  SafeExec::Help.show_variant(variant, io: io)
+
+  missing = expected_substrings.reject { |s| io.string.include?(s) }
+  if missing.empty?
+    $pass += 1
+    puts "  PASS: #{label}"
+  else
+    $fail += 1
+    puts "  FAIL: #{label} — missing #{missing.inspect} in help:\n#{io.string}"
+  end
+end
+
+def assert_definition_error(label, &block)
+  SafeExec::Command.new("broken", &block)
+  $fail += 1
+  puts "  FAIL: #{label} — expected ArgumentError"
+rescue ArgumentError
+  $pass += 1
+  puts "  PASS: #{label}"
 end
 
 puts "gh api GET:"
@@ -404,6 +433,37 @@ assert_stdin "undefined: other character device is denied",
 assert_error_message "stdin is shown in help",
   "sub", %w[feed extra],
   expected_substrings: ["    Stdin: required\n      JSON array\n      of edits\n"]
+
+puts "\npassthrough:"
+assert_allow "shim: any arguments are allowed",
+  "sub", %w[pass --anything value], shim: true
+assert_deny "direct: passthrough is ignored",
+  "sub", %w[pass --anything value]
+passthrough_reader, passthrough_writer = IO.pipe
+passthrough_writer.close
+assert_stdin "shim: stdin is not checked",
+  "sub", %w[pass], stdin: passthrough_reader, expected: ["sub", "pass"], shim: true
+passthrough_reader.close
+assert_variant_help "help shows passthrough is shim only",
+  "sub", "pass", expected_substrings: ["    Passthrough: shim only\n"]
+assert_definition_error "passthrough with allow is rejected" do
+  variant "broken" do
+    passthrough
+    allow "--flag"
+  end
+end
+assert_definition_error "passthrough with positional is rejected" do
+  variant "broken" do
+    positional
+    passthrough
+  end
+end
+assert_definition_error "passthrough with stdin is rejected" do
+  variant "broken" do
+    passthrough
+    stdin
+  end
+end
 
 puts "\nOptionParser bypass:"
 assert_deny "--help is denied (not auto-handled)",

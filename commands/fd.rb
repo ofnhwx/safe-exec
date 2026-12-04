@@ -5,7 +5,6 @@ command do
     positional required: true, repeat: true, value: /\A[^-]/,
                description: "pattern, then optional target paths (no leading dash)"
 
-    # search options
     allow "-H", "--hidden"
     allow "-I", "--no-ignore"
     allow "--no-ignore-vcs"

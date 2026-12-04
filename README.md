@@ -162,6 +162,23 @@ safe-exec never reads stdin. It decides only by what stdin is connected to.
 
 Whether the content is empty is not checked. An empty pipe is allowed with `required: true` and denied without `stdin`.
 
+#### `passthrough`
+
+Lets the arguments after the subcommand and stdin through without checking them. It works only when called by a shim name (`gh pr view ...`). When called directly as `safe-exec gh pr view ...`, the variant is treated as if it did not exist.
+
+When called by a shim name, a caller like Claude Code can decide whether to run it by the command name `gh pr view`. When called directly as `safe-exec gh pr view ...`, the caller only sees `safe-exec`, so it does not decide on `gh pr view`. Letting them through unchecked there would let anything in subcommands with `passthrough` run just because `safe-exec` is allowed, so `passthrough` is not used for direct calls.
+
+```ruby
+command do
+  variant "pr view" do
+    subcommand "pr", "view"
+    passthrough
+  end
+end
+```
+
+It cannot be combined with `allow`, `positional` or `stdin` in the same variant. Doing so raises an error when the definition is loaded.
+
 ### Matchers
 
 The `value` parameter accepts several types:
