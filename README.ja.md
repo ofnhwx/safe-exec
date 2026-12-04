@@ -7,7 +7,7 @@ Claude Code などの AI エージェントは、特定のコマンドの実行�
 ## 仕組み
 
 1. エージェントが `safe-exec <command> <subcommand> <args...>` を呼ぶ
-2. safe-exec が `commands/` 内のコマンド定義ファイルを探す（最長一致）
+2. safe-exec が `custom/` と `commands/` 内のコマンド定義ファイルを探す（最長一致）
 3. 残りの引数を定義されたバリアントと照合する
 4. バリアントに一致すれば本物のコマンドを `exec` で実行。一致しなければ拒否
 
@@ -33,7 +33,12 @@ ln -s /path/to/safe-exec/safe-exec ~/.local/bin/safe-exec
 
 ## コマンド定義 DSL
 
-コマンド定義は `commands/` 内の Ruby ファイルです。各ファイルで1つのコマンドと、1つ以上のバリアントを定義します。
+コマンド定義は `commands/` または `custom/` 内の Ruby ファイルです。各ファイルで1つのコマンドと、1つ以上のバリアントを定義します。
+
+| ディレクトリ | 説明 |
+|--------------|------|
+| `commands/`  | ビルトインの定義。リポジトリで管理する |
+| `custom/`    | 手元で足す定義。`.keep` 以外はリポジトリで管理しない。同じ名前のビルトインより優先される |
 
 ### 例: `commands/gh_api.rb`
 
@@ -189,7 +194,7 @@ end
 
 ## ルーティング
 
-safe-exec は引数を `_` で結合して `commands/` 内の `.rb` ファイルを探します。最長一致が優先されます。
+safe-exec は引数を `_` で結合して `custom/` と `commands/` 内の `.rb` ファイルを探します。最長一致が優先され、同じ名前なら `custom/` が優先されます。
 
 ```
 safe-exec gh api /repos/... -> commands/gh_api.rb（commands/gh.rb より優先）

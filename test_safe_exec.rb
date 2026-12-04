@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "stringio"
+require "tmpdir"
 require_relative "lib/framework"
 require_relative "lib/matchers"
 
@@ -161,10 +162,10 @@ ensure
   SafeExec.instance_variable_set(:@hooks, [])
 end
 
-def assert_resolve(label, args, expected_file:)
-  result = SafeExec.resolve_command(COMMANDS_DIR, args)
+def assert_resolve(label, args, expected_file:, dirs: [COMMANDS_DIR])
+  result = SafeExec.resolve_command(dirs, args)
 
-  actual = result&.dig(:file)&.then { |f| File.basename(f) }
+  actual = result&.dig(:file)&.then { |f| f.delete_prefix("#{__dir__}/") }
   if actual == expected_file
     $pass += 1
     puts "  PASS: #{label}"
@@ -259,9 +260,22 @@ assert_no_hook_in_dry_run "deny dry-run skips hooks",
 
 puts "\nresolve_command:"
 assert_resolve "gh api resolves to gh_api.rb",
-  %w[gh api /repos/owner/repo], expected_file: "gh_api.rb"
+  %w[gh api /repos/owner/repo], expected_file: "commands/gh_api.rb"
 assert_resolve "unknown returns nil",
   %w[unknown command], expected_file: nil
+Dir.mktmpdir("custom", __dir__) do |custom_dir|
+  File.write(File.join(custom_dir, "gh_api.rb"), "")
+  File.write(File.join(custom_dir, "mine.rb"), "")
+  custom_name = File.basename(custom_dir)
+  dirs = [custom_dir, COMMANDS_DIR]
+
+  assert_resolve "custom overrides builtin",
+    %w[gh api /repos/owner/repo], expected_file: "#{custom_name}/gh_api.rb", dirs: dirs
+  assert_resolve "custom-only command resolves",
+    %w[mine run], expected_file: "#{custom_name}/mine.rb", dirs: dirs
+  assert_resolve "falls back to builtin",
+    %w[fd pattern], expected_file: "commands/fd.rb", dirs: dirs
+end
 
 puts "\nload_command:"
 assert_load "loads gh_api.rb", "gh_api.rb", expect_nil: false

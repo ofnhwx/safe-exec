@@ -7,7 +7,7 @@ AI agents like Claude Code are often restricted from running certain commands. s
 ## How it works
 
 1. The agent calls `safe-exec <command> <subcommand> <args...>`
-2. safe-exec finds the matching command definition file in `commands/` (longest prefix match)
+2. safe-exec finds the matching command definition file in `custom/` and `commands/` (longest prefix match)
 3. The remaining arguments are checked against the defined variants
 4. If a variant matches, the real command is `exec`'d. Otherwise, execution is denied.
 
@@ -33,7 +33,12 @@ Add to `~/.claude/settings.json`:
 
 ## Command definition DSL
 
-Command definitions are Ruby files in `commands/`. Each file defines a command with one or more variants.
+Command definitions are Ruby files in `commands/` or `custom/`. Each file defines a command with one or more variants.
+
+| Directory   | Description |
+|-------------|-------------|
+| `commands/` | Built-in definitions, tracked in the repository |
+| `custom/`   | Local definitions. Only `.keep` is tracked. Takes precedence over a built-in with the same name |
 
 ### Example: `commands/gh_api.rb`
 
@@ -189,7 +194,7 @@ Hooks are not called in `--dry-run` mode. Exceptions in hooks are caught and log
 
 ## Routing
 
-safe-exec resolves command definition files by joining arguments with `_` and looking for a matching `.rb` file in `commands/`. Longest prefix match wins.
+safe-exec resolves command definition files by joining arguments with `_` and looking for a matching `.rb` file in `custom/` and `commands/`. Longest prefix match wins, and `custom/` wins over `commands/` for the same name.
 
 ```
 safe-exec gh api /repos/... -> commands/gh_api.rb (preferred over commands/gh.rb)

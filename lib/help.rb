@@ -3,23 +3,28 @@
 module SafeExec
   module Help
     def self.run(dir, args)
-      commands_dir = File.join(dir, "commands")
+      commands_dirs = SafeExec.commands_dirs(dir)
 
       if args.empty?
-        show_list(commands_dir)
+        show_list(commands_dirs)
       else
-        show_detail(commands_dir, args)
+        show_detail(commands_dirs, args)
       end
     end
 
-    def self.show_list(commands_dir)
+    def self.show_list(commands_dirs)
       puts "safe-exec — whitelist-based command execution filter"
       puts
       puts "Usage: safe-exec [--help | --dry-run] COMMAND [ARGS...]"
       puts
       puts "Available commands:"
 
-      Dir.glob(File.join(commands_dir, "*.rb")).sort.each do |file|
+      # 同じ名前ならカスタムを使うので、先に見つけた方だけを出す
+      files = commands_dirs
+        .flat_map { |commands_dir| Dir.glob(File.join(commands_dir, "*.rb")) }
+        .uniq { |file| File.basename(file) }
+        .sort_by { |file| File.basename(file) }
+      files.each do |file|
         cmd = SafeExec.load_command(file)
         next unless cmd
 
@@ -29,8 +34,8 @@ module SafeExec
       end
     end
 
-    def self.show_detail(commands_dir, args)
-      best = SafeExec.resolve_command(commands_dir, args)
+    def self.show_detail(commands_dirs, args)
+      best = SafeExec.resolve_command(commands_dirs, args)
       abort "safe-exec: unknown command: #{args.join(' ')}" unless best
 
       cmd = SafeExec.load_command(best[:file], best[:prefix])

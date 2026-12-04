@@ -24,8 +24,7 @@ if mode == :help
   exit 0
 end
 
-commands_dir = File.join(dir, "commands")
-best = SafeExec.resolve_command(commands_dir, args)
+best = SafeExec.resolve_command(SafeExec.commands_dirs(dir), args)
 abort "safe-exec: unknown command: #{args.join(' ')}" unless best
 
 cmd = SafeExec.load_command(best[:file], best[:prefix])
