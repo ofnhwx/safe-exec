@@ -81,9 +81,13 @@ end
 
 Defines a command. The tokens the user typed (up to the first `-`/`/` argument) are what safe-exec passes to `exec` — `safe-exec gh api ...` runs `gh api`, `safe-exec gh_api ...` runs `gh_api`. The file `commands/gh_api.rb` is just where the rules live; routing from input to file happens by joining the tokens with `_`. A symlink like `commands/ghx.rb -> gh.rb` reuses gh's rules for `safe-exec ghx ...` while executing the real `ghx` binary.
 
-#### `variant(label, &block)`
+#### `variant(label, description: nil, &block)`
 
 Defines an allowed usage pattern. Multiple variants can be defined per command. If any variant matches, the command is executed.
+
+| Parameter     | Description |
+|---------------|-------------|
+| `description` | Human-readable explanation shown in `--help` output |
 
 #### `subcommand(*tokens)`
 

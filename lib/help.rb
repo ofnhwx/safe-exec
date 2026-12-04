@@ -52,6 +52,10 @@ module SafeExec
     def self.show_variant(variant, io: $stdout)
       io.puts
       io.puts "  Variant: #{variant.label}"
+      if variant.description
+        io.puts "    Description:"
+        variant.description.each_line { |line| io.puts "      #{line.chomp}" }
+      end
 
       if variant.subcommand_tokens.any?
         io.puts "    Subcommand: #{variant.subcommand_tokens.join(' ')}"

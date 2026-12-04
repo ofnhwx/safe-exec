@@ -46,10 +46,11 @@ module SafeExec
   end
 
   class Variant
-    attr_reader :label, :option_defs, :positional_defs, :subcommand_tokens
+    attr_reader :label, :description, :option_defs, :positional_defs, :subcommand_tokens
 
-    def initialize(label, &block)
+    def initialize(label, description: nil, &block)
       @label = label
+      @description = description
       @option_defs = []
       @positional_defs = []
       @subcommand_tokens = []
@@ -152,8 +153,8 @@ module SafeExec
       instance_eval(&block)
     end
 
-    def variant(label, &block)
-      @variants << Variant.new(label, &block)
+    def variant(label, description: nil, &block)
+      @variants << Variant.new(label, description:, &block)
     end
 
     def execute(args, dry_run: false)

@@ -27,7 +27,10 @@ TEST_FIXTURES["sub"] = SafeExec::Command.new("sub") do
     allow "--flag", required: true
   end
 
-  variant "nested do" do
+  variant "nested do", description: <<~TEXT do
+    does nested things
+    second line
+  TEXT
     subcommand "nested", "do"
     positional required: true, value: /\A\d+\z/
     allow "--json", required: true
@@ -303,6 +306,9 @@ puts "\nsubcommand vs option-invalid error path:"
 assert_error_message "subcommand matches → show help for that variant only",
   "sub", %w[nested do],
   expected_substrings: ["options invalid for variant", "Variant: nested do", "Subcommand: nested do"]
+assert_error_message "variant description is shown in help",
+  "sub", %w[nested do],
+  expected_substrings: ["Variant: nested do\n    Description:\n      does nested things\n      second line\n    Subcommand: nested do"]
 assert_error_message "no subcommand match → unmatch message",
   "sub", %w[frobnicate],
   expected_substrings: ["no matching variant", "run `safe-exec --help sub`"]

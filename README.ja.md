@@ -81,9 +81,13 @@ end
 
 コマンドを定義します。`exec` に渡されるのはユーザーが入力したトークン列そのもの（最初の `-` / `/` 引数までの prefix）です。`safe-exec gh api ...` は `gh api` を、`safe-exec gh_api ...` は `gh_api` を実行します。`commands/gh_api.rb` はルール定義を置く場所に過ぎず、入力からファイルへのルーティングはトークンを `_` で結合して行われます。`commands/ghx.rb -> gh.rb` のような symlink を張れば、`safe-exec ghx ...` は `gh` のルールで検証しつつ本物の `ghx` バイナリを実行します。
 
-#### `variant(label, &block)`
+#### `variant(label, description: nil, &block)`
 
 許可する使用パターンを定義します。コマンドごとに複数のバリアントを定義でき、いずれかに一致すれば実行されます。
+
+| パラメータ    | 説明 |
+|--------------|------|
+| `description` | `--help` 出力に表示される人間向けの説明 |
 
 #### `subcommand(*tokens)`
 
