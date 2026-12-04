@@ -60,11 +60,11 @@ Command definitions are Ruby files in `commands/` or `custom/`. Each file define
 command do
   variant "GET (read-only)" do
     allow "--cache N"
-    allow "--jq EXPR"
+    allow "-q", "--jq EXPR"
     allow "--paginate"
     allow "--per-page N"
     allow "--slurp"
-    allow "-q", "--silent"
+    allow "--silent"
     allow "-t", "--template EXPR"
 
     positional required: true, value: %r{\A/}
@@ -93,7 +93,7 @@ end
 
 #### `command(&block)`
 
-Defines a command. The tokens the user typed (up to the first `-`/`/` argument) are what safe-exec passes to `exec` — `safe-exec gh api ...` runs `gh api`, `safe-exec gh_api ...` runs `gh_api`. The file `commands/gh_api.rb` is just where the rules live; routing from input to file happens by joining the tokens with `_`. A symlink like `commands/ghx.rb -> gh.rb` reuses gh's rules for `safe-exec ghx ...` while executing the real `ghx` binary.
+Defines a command. The tokens the user typed (up to the first argument that starts with `-` or contains `/`) are what safe-exec passes to `exec` — `safe-exec gh api ...` runs `gh api`, `safe-exec gh_api ...` runs `gh_api`. The file `commands/gh_api.rb` is just where the rules live; routing from input to file happens by joining the tokens with `_`. A symlink like `commands/ghx.rb -> gh.rb` reuses gh's rules for `safe-exec ghx ...` while executing the real `ghx` binary.
 
 #### `variant(label, description: nil, &block)`
 

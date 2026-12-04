@@ -3,11 +3,11 @@
 command do
   variant "GET (read-only)" do
     allow "--cache N"
-    allow "--jq EXPR"
+    allow "-q", "--jq EXPR"
     allow "--paginate"
     allow "--per-page N"
     allow "--slurp"
-    allow "-q", "--silent"
+    allow "--silent"
     allow "-t", "--template EXPR"
 
     positional required: true, value: %r{\A/},

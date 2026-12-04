@@ -348,6 +348,8 @@ assert_resolve "gh api resolves to gh_api.rb",
   %w[gh api /repos/owner/repo], expected_file: "commands/gh_api.rb"
 assert_resolve "unknown returns nil",
   %w[unknown command], expected_file: nil
+assert_resolve "token with a path does not resolve to a file outside",
+  %w[../commands/fd pattern], expected_file: nil
 Dir.mktmpdir("custom", __dir__) do |custom_dir|
   File.write(File.join(custom_dir, "gh_api.rb"), "")
   File.write(File.join(custom_dir, "mine.rb"), "")

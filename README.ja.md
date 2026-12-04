@@ -60,11 +60,11 @@ export PATH="/path/to/safe-exec/shims:$PATH"
 command do
   variant "GET (read-only)" do
     allow "--cache N"
-    allow "--jq EXPR"
+    allow "-q", "--jq EXPR"
     allow "--paginate"
     allow "--per-page N"
     allow "--slurp"
-    allow "-q", "--silent"
+    allow "--silent"
     allow "-t", "--template EXPR"
 
     positional required: true, value: %r{\A/}
@@ -93,7 +93,7 @@ end
 
 #### `command(&block)`
 
-コマンドを定義します。`exec` に渡されるのはユーザーが入力したトークン列そのもの（最初の `-` / `/` 引数までの prefix）です。`safe-exec gh api ...` は `gh api` を、`safe-exec gh_api ...` は `gh_api` を実行します。`commands/gh_api.rb` はルール定義を置く場所に過ぎず、入力からファイルへのルーティングはトークンを `_` で結合して行われます。`commands/ghx.rb -> gh.rb` のような symlink を張れば、`safe-exec ghx ...` は `gh` のルールで検証しつつ本物の `ghx` バイナリを実行します。
+コマンドを定義します。`exec` に渡されるのはユーザーが入力したトークン列そのもの（`-` で始まる引数か、`/` を含む引数の手前までの prefix）です。`safe-exec gh api ...` は `gh api` を、`safe-exec gh_api ...` は `gh_api` を実行します。`commands/gh_api.rb` はルール定義を置く場所に過ぎず、入力からファイルへのルーティングはトークンを `_` で結合して行われます。`commands/ghx.rb -> gh.rb` のような symlink を張れば、`safe-exec ghx ...` は `gh` のルールで検証しつつ本物の `ghx` バイナリを実行します。
 
 #### `variant(label, description: nil, &block)`
 

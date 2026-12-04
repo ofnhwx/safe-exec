@@ -16,7 +16,7 @@ module SafeExec
       prefix = []
       best = nil
 
-      while tokens.first && !tokens.first.start_with?("-") && !tokens.first.start_with?("/")
+      while tokens.first && !tokens.first.start_with?("-") && !tokens.first.include?("/")
         prefix << tokens.shift
         candidate = commands_dirs
           .map { |commands_dir| File.join(commands_dir, "#{prefix.join('_')}.rb") }
